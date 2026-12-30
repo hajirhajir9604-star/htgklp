@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hitung Kelapa Syamsul Bahri</title>
+<meta name="theme-color" content="#2f6b32">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Hitung Kelapa">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+
+<style>
+:root{color-scheme:light;--bg:#e9efe4;--card:#fff;--ink:#23180f;--mute:#6b6257;--line:#cbd3c2;--green:#2f6b32;--onGreen:#fff;--red:#a3321f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#171d14;--card:#222a1e;--ink:#f1ede4;--mute:#b3ac9f;--line:#414c3a;--green:#8fcb7c;--onGreen:#10200c;--red:#ff9a85}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#171d14;--card:#222a1e;--ink:#f1ede4;--mute:#b3ac9f;--line:#414c3a;--green:#8fcb7c;--onGreen:#10200c;--red:#ff9a85}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:14px}
+h1{margin:4px 0 12px;color:var(--green);font-size:1.8rem}
+h2{font-size:1.05rem;margin:18px 0 8px}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px;min-width:0;width:100%}
+button{cursor:pointer;width:auto}
+.utama{background:var(--green);color:var(--onGreen);border-color:var(--green);font-weight:600}
+.baris{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:1fr 70px 1fr;gap:6px;margin-top:6px}
+.atas{display:flex;gap:6px}
+.hasil{text-align:right;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+label{font-size:.8rem;color:var(--mute)}
+.tab{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#struk{background:#fff;color:#000;font:14px/1.5 "Courier New",monospace;padding:18px 14px;max-width:340px;margin:8px auto;border-bottom:4px dashed #999}
+#struk div{display:flex;justify-content:space-between;gap:8px}
+#struk .t{justify-content:center;text-align:center;font-weight:700}
+#struk hr{border:0;border-top:1px dashed #000}
+.aksi{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#rekap{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+<h1>Hitung Kelapa Syamsul Bahri</h1>
+<div id="installBox" style="display:none;margin-bottom:12px">
+  <button class="utama" id="btnInstall" style="width:100%">📲 Pasang / Unduh Aplikasi ke HP</button>
+</div>
+<div class="tab" id="tab"></div>
+<div class="atas"><label style="flex:1">Nama tuan kelapa<input id="nama"></label><label style="flex:1">Tanggal<input id="tgl" type="date"></label></div>
+<h2>Jumlah kelapa dan harga</h2>
+<p style="margin:0 0 8px"><label>Jumlah boleh dijumlahkan langsung, misalnya 120+135+98.</label></p>
+<div id="items"></div>
+<button id="addItem">Tambah jenis kelapa</button>
+<h2>Potongan upah (per biji)</h2>
+<div id="upah"></div>
+<button id="addUpah">Tambah potongan</button>
+<h2>Potongan hutang / pengambilan (pengurang langsung)</h2>
+<p style="margin:0 0 8px"><label>Nominal langsung dikurangkan dari hasil bersih (bisa dijumlahkan, misal 50000+25000).</label></p>
+<div id="hutang"></div>
+<button id="addHutang">Tambah potongan hutang</button>
+<h2>Nota</h2>
+<label>Judul nota<input id="judul"></label>
+<label>Catatan bawah<input id="cat"></label>
+<div id="struk"></div>
+<div class="aksi"><button class="utama" id="saveImg">Save image</button><button id="hapus">Hapus tuan ini</button></div>
+<p id="info" role="status" style="text-align:center"></p>
+<div id="pratinjau" style="text-align:center;margin-bottom:12px"></div>
+<h2>Rekap semua tuan</h2>
+<div class="baris" id="rekap"></div>
+</main>
+<script>
+const $=i=>document.getElementById(i),uid=()=>Math.random().toString(36).slice(2,8);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rp=n=>(n<0?'-':'')+'Rp '+Math.abs(Math.round(n)).toLocaleString('id-ID');
+const num=n=>Math.round(n*100/1)/100;
+
+function baru(n){
+  const h=new Date();
+  h.setMinutes(h.getMinutes()-h.getTimezoneOffset());
+  return{
+    nama:'Tuan '+n,
+    tgl:h.toISOString().slice(0,10),
+    items:[['Kelapa A (bagus)','',1500],['Kelapa B','',1200],['PMK','',1000]].map(a=>({id:uid(),nama:a[0],jml:a[1],op:'x',harga:String(a[2])})),
+    upah:[['Upah solak',150],['Upah langsir',150],['Upah bangunan',25]].map(a=>({nama:a[0],tarif:String(a[1]),dasar:'all'})),
+    hutang:[{nama:'Hutang / Pengambilan',nominal:''}]
+  };
+}
+
+let S={judul:'NOTA KELAPA',cat:'Terima kasih',aktif:0,tuan:[baru(1)]};
+try{
+  const d=JSON.parse(localStorage.getItem('kelapa'));
+  if(d&&d.tuan.length){
+    d.tuan.forEach(t=>{if(!t.hutang)t.hutang=[{nama:'Hutang / Pengambilan',nominal:''}]});
+    S=d;
+  }
+}catch(e){}
+
+const T=()=>S.tuan[S.aktif];
+
+// Membaca ekspresi matematika sederhana (penjumlahan & pengurangan)
+function baca(s){
+  s=String(s).replace(/[.\s]/g,'').replace(/,/g,'.');
+  if(!s)return 0;
+  if(!/^\d+(\.\d+)?([+-]\d+(\.\d+)?)*\+?$/.test(s))return NaN;
+  return s.match(/[+-]?\d+(\.\d+)?/g).reduce((a,b)=>a+Number(b),0);
+}
+
+// Menghitung rincian kelapa, upah, hutang, dan penerimaan bersih
+function hitung(t){
+  let salah=false;
+  const ok=v=>{const n=baca(v);if(isNaN(n)){salah=true;return 0}return n};
+  const it=t.items.map(i=>{
+    const j=ok(i.jml),h=ok(i.harga);
+    let v=0;
+    if(j){
+      if(i.op=='x')v=j*h;
+      else if(i.op=='+')v=j+h;
+      else if(i.op=='-')v=j-h;
+      else if(h)v=j/h;
+      else salah=true;
+    }
+    return{...i,j,h,v};
+  });
+  const biji=it.reduce((a,i)=>a+i.j,0),kotor=it.reduce((a,i)=>a+i.v,0);
+  const up=t.upah.map(u=>{
+    const j=u.dasar=='all'?biji:(it.find(i=>i.id==u.dasar)||{j:0}).j,h=ok(u.tarif);
+    return{...u,j,h,v:j*h};
+  });
+  const pot=up.reduce((a,u)=>a+u.v,0);
+  const ht=(t.hutang||[]).map(h=>{const v=ok(h.nominal);return{...h,v}});
+  const totHutang=ht.reduce((a,h)=>a+h.v,0);
+  return{it,up,ht,biji,kotor,pot,totHutang,bersih:kotor-pot-totHutang,salah};
+}
+
+const sim={x:'×','+':'+','-':'−','/':'÷'};
+
+// Render formulir input
+function form(){
+  const t=T();
+  if(!t.hutang)t.hutang=[];
+  $('tab').innerHTML=S.tuan.map((x,i)=>`<button data-t="${i}" class="${i==S.aktif?'utama':''}">${esc(x.nama||'Tanpa nama')}</button>`).join('')+'<button id="baru">+ Tuan baru</button>';
+  $('nama').value=t.nama;
+  $('tgl').value=t.tgl;
+  $('judul').value=S.judul;
+  $('cat').value=S.cat;
+  $('items').innerHTML=t.items.map((i,n)=>`<div class="baris"><div class="atas"><input aria-label="Nama jenis" data-l="items" data-n="${n}" data-k="nama" value="${esc(i.nama)}"><button data-x="items" data-n="${n}" aria-label="Hapus jenis">✕</button></div><div class="grid"><input aria-label="Jumlah biji" inputmode="text" placeholder="Jumlah biji" data-l="items" data-n="${n}" data-k="jml" value="${esc(i.jml)}"><select aria-label="Operasi" data-l="items" data-n="${n}" data-k="op">${Object.keys(sim).map(o=>`<option value="${o}" ${o==i.op?'selected':''}>${sim[o]}</option>`).join('')}</select><input aria-label="Harga atau angka" inputmode="decimal" data-l="items" data-n="${n}" data-k="harga" value="${esc(i.harga)}"></div><div class="hasil" id="h${n}"></div></div>`).join('');
+  $('upah').innerHTML=t.upah.map((u,n)=>`<div class="baris"><div class="atas"><input aria-label="Nama potongan" data-l="upah" data-n="${n}" data-k="nama" value="${esc(u.nama)}"><button data-x="upah" data-n="${n}" aria-label="Hapus potongan">✕</button></div><div class="atas" style="margin-top:6px"><input aria-label="Tarif per biji" inputmode="decimal" data-l="upah" data-n="${n}" data-k="tarif" value="${esc(u.tarif)}"><select aria-label="Dikenakan pada" data-l="upah" data-n="${n}" data-k="dasar"><option value="all">Semua kelapa</option>${t.items.map(i=>`<option value="${i.id}" ${i.id==u.dasar?'selected':''}>Hanya ${esc(i.nama)}</option>`).join('')}</select></div><div class="hasil" id="u${n}"></div></div>`).join('');
+  $('hutang').innerHTML=t.hutang.map((h,n)=>`<div class="baris"><div class="atas"><input aria-label="Keterangan hutang" placeholder="Keterangan (misal: Kasbon)" data-l="hutang" data-n="${n}" data-k="nama" value="${esc(h.nama)}"><button data-x="hutang" data-n="${n}" aria-label="Hapus hutang">✕</button></div><div style="margin-top:6px"><input aria-label="Nominal hutang" inputmode="text" placeholder="Nominal potongan (misal: 50000)" data-l="hutang" data-n="${n}" data-k="nominal" value="${esc(h.nominal)}"></div><div class="hasil" id="ht${n}"></div></div>`).join('');
+  lihat();
+}
+
+// Perbarui hasil kalkulasi, nota, dan rekap
+function lihat(){
+  $('pratinjau').innerHTML='';
+  const t=T(),r=hitung(t),b=(a,c)=>`<div><span>${a}</span><span>${c}</span></div>`;
+  r.it.forEach((i,n)=>{const el=$('h'+n);if(el)el.textContent=rp(i.v)});
+  r.up.forEach((u,n)=>{const el=$('u'+n);if(el)el.textContent=num(u.j)+' biji, potong '+rp(u.v)});
+  r.ht.forEach((h,n)=>{const el=$('ht'+n);if(el)el.textContent='Kurang '+rp(h.v)});
+
+  const barisHutang=r.ht.filter(h=>h.v).map(h=>b(esc(h.nama||'Hutang'),'-'+rp(h.v))).join('');
+  const blokHutang=barisHutang?`<hr>${barisHutang}${r.ht.filter(h=>h.v).length>1?b('Total hutang','-'+rp(r.totHutang)):''}`:'';
+
+  $('struk').innerHTML=
+    `<div class="t">${esc(S.judul)}</div>`+
+    `${b('Tuan',esc(t.nama))}`+
+    `${b('Tanggal',esc(t.tgl.split('-').reverse().join('-')))}<hr>`+
+    r.it.filter(i=>i.j).map(i=>`<div>${esc(i.nama)}</div>${b(num(i.j)+' '+sim[i.op]+' '+num(i.h).toLocaleString('id-ID'),rp(i.v))}`).join('')+
+    `<hr>${b('Jumlah biji',num(r.biji).toLocaleString('id-ID'))}${b('Jumlah kotor',rp(r.kotor))}<hr>`+
+    r.up.filter(u=>u.v).map(u=>b(esc(u.nama)+' '+num(u.j)+'×'+num(u.h),rp(u.v))).join('')+
+    `${b('Total potongan upah',rp(r.pot))}`+
+    blokHutang+
+    `<hr><div style="font-weight:700;font-size:17px"><span>TERIMA</span><span>${rp(r.bersih)}</span></div><hr>`+
+    `<div class="t">${esc(S.cat)}</div>`;
+
+  $('info').textContent=r.salah?'Ada angka yang salah tulis atau dibagi nol. Periksa lagi sebelum menyimpan.':'';
+  $('info').style.color='var(--red)';
+
+  let B=0,R=0;
+  $('rekap').innerHTML=S.tuan.map(x=>{
+    const h=hitung(x);
+    B+=h.biji;
+    R+=h.bersih;
+    return b(esc(x.nama),num(h.biji)+' biji, '+rp(h.bersih));
+  }).join('')+`<div class="hasil">Total ${num(B)} biji, ${rp(R)}</div>`;
+
+  try{localStorage.setItem('kelapa',JSON.stringify(S))}catch(e){}
+}
+
+// Render struk HTML menjadi elemen Canvas tajam (skala 3x)
+function gambarStruk(){
+  const W=360,P=16,c=document.createElement('canvas'),x=c.getContext('2d'),ops=[];
+  let y=P+8;
+  const font=b=>(b?'bold ':'')+'14px "Courier New",monospace';
+  const tulis=(s,px,b,al)=>{ops.push([s,px,y,b,al])};
+  const bungkus=(s,b,al,px)=>{
+    x.font=font(b);
+    let l='';
+    for(const ch of s){
+      if(x.measureText(l+ch).width>W-2*P){tulis(l,px,b,al);y+=20;l=''}
+      l+=ch;
+    }
+    tulis(l,px,b,al);
+    y+=20;
+  };
+
+  for(const el of $('struk').children){
+    if(el.tagName=='HR'){ops.push([null,0,y-8]);y+=14;continue}
+    const k=[...el.children].map(a=>a.textContent);
+    const b=el.classList.contains('t')||el.style.fontWeight!='';
+    if(k.length<2){
+      const txt=el.textContent;
+      el.classList.contains('t')?bungkus(txt,b,'center',W/2):bungkus(txt,b,'left',P);
+      continue;
+    }
+    x.font=font(b);
+    if(x.measureText(k[0]+k[1]).width>W-2*P-10){
+      bungkus(k[0],b,'left',P);
+      bungkus(k[1],b,'right',W-P);
+    }else{
+      tulis(k[0],P,b,'left');
+      tulis(k[1],W-P,b,'right');
+      y+=20;
+    }
+  }
+
+  c.width=W*3;
+  c.height=(y+P)*3;
+  x.scale(3,3);
+  x.fillStyle='#ffffff';
+  x.fillRect(0,0,W,y+P);
+  x.fillStyle=x.strokeStyle='#000000';
+  x.setLineDash([4,3]);
+
+  for(const [s,px,py,b,al] of ops){
+    if(s===null){
+      x.beginPath();
+      x.moveTo(P,py);
+      x.lineTo(W-P,py);
+      x.stroke();
+    }else{
+      x.font=font(b);
+      x.textAlign=al;
+      x.fillText(s,px,py);
+    }
+  }
+  return c;
+}
+
+// Picu unduhan gambar otomatis dan tampilkan pratinjau untuk disimpan ke galeri
+function simpanGambar(){
+  const c=gambarStruk();
+  const namaFile='nota-'+(T().nama.replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'')||'kelapa')+'-'+T().tgl+'.jpg';
+  const info=$('info');
+  const dataUrl=c.toDataURL('image/jpeg',0.95);
+
+  // Tampilkan pratinjau gambar agar pengguna HP dapat tekan lama -> Simpan ke Galeri
+  $('pratinjau').innerHTML=`<p style="font-size:.85rem;color:var(--mute);margin:6px 0">Jika unduhan otomatis tidak masuk ke galeri, tekan lama pada gambar di bawah lalu pilih <b>Simpan gambar</b>:</p><img alt="Nota kelapa" style="max-width:340px;width:100%;border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.1)" src="${dataUrl}">`;
+
+  try{
+    c.toBlob(blob=>{
+      if(!blob)return;
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=url;
+      a.download=namaFile;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(()=>URL.revokeObjectURL(url),5000);
+      info.style.color='var(--green)';
+      info.textContent='Gambar nota berhasil diunduh ('+namaFile+')';
+    },'image/jpeg',0.95);
+  }catch(err){
+    info.style.color='var(--green)';
+    info.textContent='Silakan tekan lama gambar di bawah untuk menyimpan ke galeri.';
+  }
+}
+
+document.addEventListener('input',e=>{
+  const el=e.target,d=el.dataset;
+  if(d.l)T()[d.l][d.n][d.k]=el.value;
+  else if(el.id=='nama'){T().nama=el.value;$('tab').children[S.aktif].textContent=el.value||'Tanpa nama'}
+  else if(el.id=='tgl')T().tgl=el.value;
+  else if(el.id=='judul'||el.id=='cat')S[el.id]=el.value;
+  lihat();
+});
+
+let yakin='';
+document.addEventListener('click',e=>{
+  const el=e.target.closest('button');
+  if(!el)return;
+  const d=el.dataset,id=el.id;
+  if(id=='saveImg'){
+    simpanGambar();
+    return;
+  }
+  if(d.t!==undefined)S.aktif=+d.t;
+  else if(id=='baru'){S.tuan.push(baru(S.tuan.length+1));S.aktif=S.tuan.length-1}
+  else if(id=='addItem')T().items.push({id:uid(),nama:'Jenis baru',jml:'',op:'x',harga:'0'});
+  else if(id=='addUpah')T().upah.push({nama:'Potongan baru',tarif:'0',dasar:'all'});
+  else if(id=='addHutang'){if(!T().hutang)T().hutang=[];T().hutang.push({nama:'Hutang / Pengambilan',nominal:''})}
+  else if(d.x||id=='hapus'){
+    const k=id||d.x+d.n;
+    if(yakin!=k){yakin=k;el.textContent='Tekan lagi untuk hapus';return}
+    if(d.x){
+      const [g]=T()[d.x].splice(+d.n,1);
+      if(d.x=='items')T().upah.forEach(u=>{if(u.dasar==g.id)u.dasar='all'});
+    }else{
+      S.tuan.splice(S.aktif,1);
+      if(!S.tuan.length)S.tuan=[baru(1)];
+      S.aktif=0;
+      el.textContent='Hapus tuan ini';
+    }
+  }else return;
+  yakin='';
+  form();
+});
+
+form();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const box = document.getElementById('installBox');
+  if (box) box.style.display = 'block';
+});
+
+document.addEventListener('click', async (e) => {
+  if (e.target && e.target.id === 'btnInstall' && deferredPrompt) {
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') {
+      document.getElementById('installBox').style.display = 'none';
+    }
+    deferredPrompt = null;
+  }
+});
+</script>
+</body>
+</html>
